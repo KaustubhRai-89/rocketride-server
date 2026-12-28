@@ -201,6 +201,12 @@ function refuseBesideApp(options: { token?: string; appId?: string }): void {
 	}
 }
 
+/** `err` with `prefix` in front of its text; a refusal stays a CommandException with the server's fields. */
+function prefixedError(err: unknown, prefix: string): Error {
+	const message = `${prefix}: ${err instanceof Error ? err.message : err}`;
+	return err instanceof CommandException ? new CommandException({ ...err.dapResult, message }) : new Error(message);
+}
+
 /**
  * Refuse what never rides beside a `token` on `submit()`: the token names a pipeline already
  * running, so nothing that names, starts or attributes one applies to it.
@@ -2296,10 +2302,7 @@ export class RocketRideClient extends DAPClient {
 		try {
 			await this.call('rrext_ping', undefined, { token });
 		} catch (err) {
-			const message = `Ping failed: ${err instanceof Error ? err.message : err}`;
-			// Keep the server's code with the message
-			if (err instanceof CommandException) throw new CommandException({ ...err.dapResult, message });
-			throw new Error(message);
+			throw prefixedError(err, 'Ping failed');
 		}
 	}
 
@@ -2459,10 +2462,7 @@ export class RocketRideClient extends DAPClient {
 			// never need null guards on a passing validation.
 			return { ...result, errors: result?.errors ?? [], warnings: result?.warnings ?? [] };
 		} catch (err) {
-			const message = `Pipeline validation failed: ${err instanceof Error ? err.message : err}`;
-			// Keep the server's code with the message
-			if (err instanceof CommandException) throw new CommandException({ ...err.dapResult, message });
-			throw new Error(message);
+			throw prefixedError(err, 'Pipeline validation failed');
 		}
 	}
 
@@ -4283,10 +4283,7 @@ export class RocketRideClient extends DAPClient {
 			try {
 				await this.call('rrext_monitor', { types: validated, pipeId }, { token });
 			} catch (err) {
-				const message = `Event subscription failed: ${err instanceof Error ? err.message : err}`;
-				// Keep the server's code with the message
-				if (err instanceof CommandException) throw new CommandException({ ...err.dapResult, message });
-				throw new Error(message);
+				throw prefixedError(err, 'Event subscription failed');
 			}
 			return;
 		}
@@ -4359,10 +4356,7 @@ export class RocketRideClient extends DAPClient {
 				// An add or a remove changed the key since: the found subscription stands again with them
 				this._replaySetEventsRefusal(keyStr, types, id, prevKeys, prevAdds, prevLanded, journal);
 			}
-			const message = `Event subscription failed: ${err instanceof Error ? err.message : err}`;
-			// Keep the server's code with the message
-			if (err instanceof CommandException) throw new CommandException({ ...err.dapResult, message });
-			throw new Error(message);
+			throw prefixedError(err, 'Event subscription failed');
 		} finally {
 			if (this._setEventsJournals.get(keyStr) === journal) this._setEventsJournals.delete(keyStr);
 			this._monitorDrained(keyStr, key, session);
